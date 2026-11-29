@@ -246,11 +246,8 @@ module type DATA = sig
       over ['a data] *)
 
   val diff : eq:('a -> 'a -> bool) -> 'a data -> 'a data -> 'a patch
-  (** [diff ?eq d1 d2] produces a patch describing the differences between [d1]
-      and [d2].
-
-      The optional [?eq] argument is used for comparing the atoms inside [d1]
-      and [d2]. (The default value for [eq] is [(=)].) *)
+  (** [diff ~eq d1 d2] produces a patch describing the differences between [d1]
+      and [d2]. [eq] is used for comparing the atoms inside [d1] and [d2]. *)
 end
 
 (** Functor for turning a plain container into an incremental one *)

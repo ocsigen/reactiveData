@@ -20,3 +20,8 @@ opam install reactiveData
 The documentation is on
 [ocsigen.org](https://ocsigen.org/reactiveData/latest/) and on
 [ocaml.org](https://ocaml.org/p/reactiveData/latest/doc/index.html).
+
+## License
+
+LGPL-3.0-or-later with the OCaml LGPL linking exception, see
+[LICENSE](LICENSE).

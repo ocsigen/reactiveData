@@ -10,8 +10,10 @@
 
 (package
  (name reactiveData)
- (synopsis "Declarative events and signals for OCaml")
- (description "React is an OCaml module for functional reactive programming (FRP). It provides support to program with time varying values : declarative events and signals. React doesn't define any primitive event or signal, it lets the client chooses the concrete timeline.")
+ (synopsis
+  "Functional reactive programming with incremental changes in data structures")
+ (description
+  "ReactiveData is an OCaml library for functional reactive programming (FRP), based on React. It represents the changes of a list or a map as patches rather than as successive whole values, and the structures computed from it are updated with the same patches.")
  (maintenance_intent "(latest)")
  (depends
   (ocaml (>= 4.08))

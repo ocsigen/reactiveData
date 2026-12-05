@@ -5,11 +5,15 @@ Reactive list data structure
 ```ocaml
 type 'a p = 
   | I of int * 'a (* I (i, v) adds v at position i *)
-  | R of int (* R i removes i-th element *)
-  | U of int * 'a (* U (i, v) substitutes i-th element with v *)
-  | X of int * int (* X (i, j) swaps the i-th and j-th elements *)
+  | R of int (* R i removes the i-th element *)
+  | U of int * 'a (* U (i, v) substitutes the i-th element with v *)
+  | X of int * int (* X (i, offset) moves the i-th element by offset positions, to position i + offset (towards the end of the list if offset is positive, towards the beginning if it is negative). The elements in between shift by one position: X (0, 2) turns [a; b; c] into [b; c; a]. The destination must be a valid index of the list. As i can be negative, X (-1, -1) swaps the last two elements. *)
 ```
 Patch operation on lists. All operations are of linear complexity.
+
+A negative index counts from the end of the list. For `R`, `U` and `X`, `-1` is the last element. For `I`, `-1` is the position after the last element: `I (-1, v)` appends `v`.
+
+An invalid index is a programming error: the whole patch fails with `Failure` or `Invalid_argument`, raised during the React update step, which escapes from the function that sent the patch ([`patch`](./#val-patch), [`insert`](./#val-insert), [`remove`](./#val-remove), ...). The contents of the list stay unchanged, but React does not support exceptions during an update step: the step is left unfinished, and signals derived from the list afterwards may have no value until the next update.
 
 ```ocaml
 type 'a patch = 'a p list
@@ -18,7 +22,7 @@ A patch is a list of patch operations. The operations are applied in the order t
 
 The indices correspond to list contents after the operations that appear earlier in the list have been applied, not to the contents before the whole patch operation.
 
-A patch comprised of `I`, `R`, and `U` steps with increasing indices can be applied in time O(m \+ n), where m is the patch length and n is the current size of the list. (Arbitrary patches are slower, requiring O(m \* n).)
+A patch comprised of `I`, `R`, and `U` steps with non-negative, non-decreasing indices can be applied in time O(m \+ n), where m is the patch length and n is the current size of the list. (Arbitrary patches are slower, requiring O(m \* n).)
 
 ```ocaml
 type 'a t
@@ -124,7 +128,7 @@ Add element to the end
 ```ocaml
 val insert : 'a -> int -> 'a handle -> unit
 ```
-`insert v i h` adds `v` as the `i`\-th position in the container corresponding to `h`. The indices of the subsequent elements change.
+`insert v i h` adds `v` at the `i`\-th position in the container corresponding to `h`. The indices of the subsequent elements change.
 
 ```ocaml
 val remove : int -> 'a handle -> unit
@@ -139,7 +143,9 @@ val remove_last : ('a t * 'a handle) -> unit
 ```ocaml
 val remove_eq : ?eq:('a -> 'a -> bool) -> ('a t * 'a handle) -> 'a -> unit
 ```
-`remove_eq l x` removes the first occurence of `x` from `l`
+`remove_eq l x` removes the first occurrence of `x` (according to `eq`, which defaults to `(=)`) from `l`.
+
+Raises `Not_found` if `x` is not in `l`.
 
 ```ocaml
 val update : 'a -> int -> 'a handle -> unit
@@ -154,12 +160,14 @@ val update_eq :
   'a ->
   unit
 ```
-`update_eq l a b` substitutes the first occurence of `a` (according to `eq`) in `l` with `b`
+`update_eq l a b` substitutes the first occurrence of `a` (according to `eq`, which defaults to `(=)`) in `l` with `b`.
+
+Raises `Not_found` if `a` is not in `l`.
 
 ```ocaml
 val move : int -> int -> 'a handle -> unit
 ```
-`move i offset h` moves the `i`\-th element of the container corresponding by `offset` positions in `h`, modifying the indices of other elements
+`move i offset h` moves the `i`\-th element of the container corresponding to `h` by `offset` positions, shifting the elements in between (see [`X`](./#type-p.X)).
 
 ```ocaml
 val singleton : 'a -> 'a t

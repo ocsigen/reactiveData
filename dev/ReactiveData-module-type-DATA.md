@@ -42,6 +42,4 @@ Lift an equality operator over atoms of type `'a` to an equality operator over `
 ```ocaml
 val diff : eq:('a -> 'a -> bool) -> 'a data -> 'a data -> 'a patch
 ```
-`diff ?eq d1 d2` produces a patch describing the differences between `d1` and `d2`.
-
-The optional `?eq` argument is used for comparing the atoms inside `d1` and `d2`. (The default value for `eq` is `(=)`.)
+`diff ~eq d1 d2` produces a patch describing the differences between `d1` and `d2`. `eq` is used for comparing the atoms inside `d1` and `d2`.

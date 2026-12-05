@@ -1,3 +1,7 @@
+## Unreleased
+
+* Bugfix: RList.for_all: follow moves (X) and negative indices.
+
 ## 0.3.1
 
 * Bugfix: RList.singleton_s: make sure to keep intermediate signal alive.

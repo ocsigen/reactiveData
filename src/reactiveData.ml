@@ -4,8 +4,9 @@
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, with linking exception;
- * either version 2.1 of the License, or (at your option) any later version.
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version, with the OCaml LGPL linking exception
+ * (see the LICENSE file).
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -13,8 +14,7 @@
  * GNU Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *)
 
 module type DATA = sig
@@ -650,37 +650,45 @@ module RList = struct
   module IntSet = Set.Make (Int)
 
   let for_all fn data =
-    let maybe_update acc i v = if fn v then acc else IntSet.add i acc in
-    let init =
-      let rec fold i acc = function
-        | v :: tl -> fold (i + 1) (maybe_update acc i v) tl
-        | [] -> acc
+    (* The state is the length of the list and the set of the indices of the
+       elements that do not satisfy [fn]. *)
+    let maybe_add i v bad = if fn v then bad else IntSet.add i bad in
+    let init l =
+      let rec fold i bad = function
+        | v :: tl -> fold (i + 1) (maybe_add i v bad) tl
+        | [] -> (i, bad)
       in
-      fold 0 IntSet.empty
+      fold 0 IntSet.empty l
     in
-    let update_idx_after i f acc =
-      IntSet.map (fun i' -> if i' >= i then f i' 1 else i') acc
+    let apply (size, bad) = function
+      | I (i, v) ->
+          let i = if i < 0 then size + 1 + i else i in
+          let bad = IntSet.map (fun j -> if j >= i then j + 1 else j) bad in
+          (size + 1, maybe_add i v bad)
+      | R i ->
+          let i = if i < 0 then size + i else i in
+          let bad = IntSet.remove i bad in
+          (size - 1, IntSet.map (fun j -> if j > i then j - 1 else j) bad)
+      | U (i, v) ->
+          let i = if i < 0 then size + i else i in
+          (size, maybe_add i v (IntSet.remove i bad))
+      | X (i, offset) ->
+          let i = if i < 0 then size + i else i in
+          let dest = i + offset in
+          let move j =
+            if j = i then dest
+            else if i < j && j <= dest then j - 1
+            else if dest <= j && j < i then j + 1
+            else j
+          in
+          (size, IntSet.map move bad)
     in
-    let f =
-     fun acc -> function
-       | Set x -> init x
-       | Patch updates ->
-           List.fold_left
-             (fun acc -> function
-               | X (i, i') ->
-                   if IntSet.mem i acc = IntSet.mem i' acc then acc
-                   else if IntSet.mem i acc then
-                     IntSet.add i' (IntSet.remove i acc)
-                   else IntSet.add i (IntSet.remove i' acc)
-               | R i -> update_idx_after i ( - ) (IntSet.remove i acc)
-               | I (i, v) ->
-                   let acc = update_idx_after i ( + ) acc in
-                   maybe_update acc i v
-               | U (i, v) -> maybe_update (IntSet.remove i acc) i v)
-             acc updates
+    let f state = function
+      | Set l -> init l
+      | Patch p -> List.fold_left apply state p
     in
     React.S.fold f (init (value data)) (event data)
-    |> React.S.map IntSet.is_empty
+    |> React.S.map (fun (_, bad) -> IntSet.is_empty bad)
 end
 
 module RMap (M : Map.S) = struct

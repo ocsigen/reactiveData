@@ -4,8 +4,9 @@
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, with linking exception;
- * either version 2.1 of the License, or (at your option) any later version.
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version, with the OCaml LGPL linking exception
+ * (see the LICENSE file).
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -13,8 +14,7 @@
  * GNU Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *)
 
 (** ReactiveData is a module for data-aware functional reactive programming
@@ -103,12 +103,30 @@ end
 
 (** Reactive list data structure *)
 module RList : sig
-  (** Patch operation on lists. All operations are of linear complexity. *)
+  (** Patch operation on lists. All operations are of linear complexity.
+
+      A negative index counts from the end of the list. For [R], [U] and [X],
+      [-1] is the last element. For [I], [-1] is the position after the last
+      element: [I (-1, v)] appends [v].
+
+      An invalid index is a programming error: the whole patch fails with
+      [Failure] or [Invalid_argument], raised during the React update step,
+      which escapes from the function that sent the patch ({!val-patch},
+      {!insert}, {!remove}, ...). The contents of the list stay unchanged, but
+      React does not support exceptions during an update step: the step is left
+      unfinished, and signals derived from the list afterwards may have no value
+      until the next update. *)
   type 'a p =
     | I of int * 'a  (** [I (i, v)] adds [v] at position [i] *)
-    | R of int  (** [R i] removes [i]-th element *)
-    | U of int * 'a  (** [U (i, v)] substitutes [i]-th element with [v] *)
-    | X of int * int  (** [X (i, j)] swaps the [i]-th and [j]-th elements *)
+    | R of int  (** [R i] removes the [i]-th element *)
+    | U of int * 'a  (** [U (i, v)] substitutes the [i]-th element with [v] *)
+    | X of int * int
+        (** [X (i, offset)] moves the [i]-th element by [offset] positions, to
+            position [i + offset] (towards the end of the list if [offset] is
+            positive, towards the beginning if it is negative). The elements in
+            between shift by one position: [X (0, 2)] turns [[a; b; c]] into
+            [[b; c; a]]. The destination must be a valid index of the list. As
+            [i] can be negative, [X (-1, -1)] swaps the last two elements. *)
 
   type 'a patch = 'a p list
   (** A patch is a list of patch operations. The operations are applied in the
@@ -118,7 +136,8 @@ module RList : sig
       earlier in the list have been applied, not to the contents before the
       whole patch operation.
 
-      A patch comprised of [I], [R], and [U] steps with increasing indices can
+      A patch comprised of [I], [R], and [U] steps with non-negative,
+      non-decreasing indices can
       be applied in time O(m + n), where m is the patch length and n is the
       current size of the list. (Arbitrary patches are slower, requiring O(m *
       n).) *)
@@ -132,7 +151,7 @@ module RList : sig
   (** Add element to the end *)
 
   val insert : 'a -> int -> 'a handle -> unit
-  (** [insert v i h] adds [v] as the [i]-th position in the container
+  (** [insert v i h] adds [v] at the [i]-th position in the container
       corresponding to [h]. The indices of the subsequent elements change. *)
 
   val remove : int -> 'a handle -> unit
@@ -143,19 +162,25 @@ module RList : sig
   (** [remove_last a] removes the last element of [a] *)
 
   val remove_eq : ?eq:('a -> 'a -> bool) -> 'a t * 'a handle -> 'a -> unit
-  (** [remove_eq l x] removes the first occurence of [x] from [l] *)
+  (** [remove_eq l x] removes the first occurrence of [x] (according to [eq],
+      which defaults to [(=)]) from [l].
+
+      Raises [Not_found] if [x] is not in [l]. *)
 
   val update : 'a -> int -> 'a handle -> unit
   (** [update v i h] substitutes the [i]-th element of the container
       corresponding to [h] with [v] *)
 
   val update_eq : ?eq:('a -> 'a -> bool) -> 'a t * 'a handle -> 'a -> 'a -> unit
-  (** [update_eq l a b] substitutes the first occurence of [a] (according to
-      [eq]) in [l] with [b] *)
+  (** [update_eq l a b] substitutes the first occurrence of [a] (according to
+      [eq], which defaults to [(=)]) in [l] with [b].
+
+      Raises [Not_found] if [a] is not in [l]. *)
 
   val move : int -> int -> 'a handle -> unit
   (** [move i offset h] moves the [i]-th element of the container corresponding
-      by [offset] positions in [h], modifying the indices of other elements *)
+      to [h] by [offset] positions, shifting the elements in between (see
+      {!constructor-X}). *)
 
   val singleton : 'a -> 'a t
   (** Produce container list containing a single, constant element *)
@@ -221,11 +246,8 @@ module type DATA = sig
       over ['a data] *)
 
   val diff : eq:('a -> 'a -> bool) -> 'a data -> 'a data -> 'a patch
-  (** [diff ?eq d1 d2] produces a patch describing the differences between [d1]
-      and [d2].
-
-      The optional [?eq] argument is used for comparing the atoms inside [d1]
-      and [d2]. (The default value for [eq] is [(=)].) *)
+  (** [diff ~eq d1 d2] produces a patch describing the differences between [d1]
+      and [d2]. [eq] is used for comparing the atoms inside [d1] and [d2]. *)
 end
 
 (** Functor for turning a plain container into an incremental one *)

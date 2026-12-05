@@ -15,7 +15,7 @@ sources are also what ocaml.org renders.
 
 ReactiveData is a single-module library whose manual is its landing page, so
 `dune build @doc --profile release` builds it all. The page theming and the
-left navigation are declared in [`doc/wodoc`](wodoc) — an S-expression with the
+left navigation are declared in [`doc/wodoc`](wodoc), an S-expression with the
 project metadata, the `(nav …)` left menu, and `(manual-root)` (single-package:
 deploy at the version root, so URLs are `/reactiveData/<version>/…` rather than
 `/reactiveData/<version>/reactiveData/…`). See the
@@ -48,7 +48,7 @@ The CI builds only `dev/`. To publish a stable version, run the **Documentation*
 workflow manually (GitHub → Actions → *Documentation* → "Run workflow") with the
 **version** input (e.g. `0.3.1`). The `release` job freezes the current `dev/`
 docs as `/<version>/`, repoints the `latest` symlink, writes the root redirect
-and refreshes `versions.json` — via `wodoc release --from dev --version <version>`.
+and refreshes `versions.json`, via `wodoc release --from dev --version <version>`.
 No rebuild: the docs of a release are exactly the `dev` docs at that point.
 
 Equivalently, by hand on a `gh-pages` checkout:
